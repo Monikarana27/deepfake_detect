@@ -1,0 +1,10 @@
+﻿venv/
+__pycache__/
+*.pyc
+*.pyo
+uploaded_videos/
+uploaded_images/
+staticfiles/
+db.sqlite3
+*.pt
+log.django

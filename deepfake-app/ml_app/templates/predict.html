@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+
+{% if no_faces %}
+<div class="predict-container" style="display:flex;align-items:center;justify-content:center;min-height:80vh;">
+  <div class="no-faces-card">
+    <span class="icon">😶</span>
+    <h3>No Faces Detected</h3>
+    <p>The uploaded video doesn't contain any detectable faces.<br>Try a video with a clearly visible face in good lighting.</p>
+    <a href="{% url 'ml_app:home' %}" class="btn-back" style="margin-top:28px;">← Try Another Video</a>
+  </div>
+</div>
+
+{% else %}
+<div class="predict-container">
+
+  <!-- Result Banner -->
+  {% if output == "REAL" %}
+  <div class="result-banner real" id="result-banner">
+    <span class="result-icon">✅</span>
+    <div class="result-label">REAL</div>
+    <div class="result-subtitle">This video appears to be authentic</div>
+    <div class="confidence-section">
+      <div class="confidence-label">
+        <span>Confidence Score</span>
+        <strong>{{ confidence }}%</strong>
+      </div>
+      <div class="confidence-bar-bg">
+        <div class="confidence-bar-fill" id="conf-fill"></div>
+      </div>
+    </div>
+  </div>
+  {% elif output == "FAKE" %}
+  <div class="result-banner fake" id="result-banner">
+    <span class="result-icon">⚠️</span>
+    <div class="result-label">FAKE</div>
+    <div class="result-subtitle">This video shows signs of manipulation</div>
+    <div class="confidence-section">
+      <div class="confidence-label">
+        <span>Confidence Score</span>
+        <strong>{{ confidence }}%</strong>
+      </div>
+      <div class="confidence-bar-bg">
+        <div class="confidence-bar-fill" id="conf-fill"></div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="result-banner uncertain" id="result-banner">
+    <span class="result-icon">🤔</span>
+    <div class="result-label">UNCERTAIN</div>
+    <div class="result-subtitle">Confidence below threshold — result inconclusive</div>
+    <div class="confidence-section">
+      <div class="confidence-label">
+        <span>Confidence Score</span>
+        <strong>{{ confidence }}%</strong>
+      </div>
+      <div class="confidence-bar-bg">
+        <div class="confidence-bar-fill" id="conf-fill"></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Original Video -->
+  <div class="section-card">
+    <div class="section-card-header">
+      <h3>🎬 Original Video</h3>
+    </div>
+    <div class="video-wrapper">
+      <video height="320" id="predict-media" controls>
+        <source src="{{ MEDIA_URL }}{{ original_video }}" type="video/mp4" />
+      </video>
+      <canvas id="overlay-canvas" style="position:absolute;top:0;left:0;pointer-events:none;"></canvas>
+    </div>
+  </div>
+
+  <!-- Grad-CAM -->
+  {% if gradcam_images %}
+  <div class="section-card">
+    <div class="section-card-header">
+      <h3>🔬 Grad-CAM Spatial Analysis</h3>
+      <span class="sbadge sbadge-red">Research Grade</span>
+    </div>
+    <p style="font-size:.78rem;color:var(--muted);margin-bottom:16px;line-height:1.6;">Gradient-weighted Class Activation Maps show <strong style="color:#aaa;">which facial regions</strong> influenced the prediction. <span style="color:#ff6b6b;">Red</span> = high influence, <span style="color:#4fc3f7;">Blue</span> = low influence.</p>
+    <div class="img-scroller">
+      {% for img in gradcam_images %}
+      <img src="{% static img %}" alt="Grad-CAM frame" />
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Timeline -->
+  {% if timeline_chart %}
+  <div class="section-card">
+    <div class="section-card-header">
+      <h3>📈 Frame-level Confidence Timeline</h3>
+      <span class="sbadge sbadge-red">Temporal Analysis</span>
+    </div>
+    <p style="font-size:.78rem;color:var(--muted);margin-bottom:16px;line-height:1.6;">Fake probability per frame across the full video. Spikes indicate frames where manipulation evidence is strongest.</p>
+    <img src="{% static timeline_chart %}" class="timeline-img" alt="Confidence Timeline" />
+  </div>
+  {% endif %}
+
+  <!-- Extracted Frames -->
+  {% if preprocessed_images %}
+  <div class="section-card">
+    <div class="section-card-header">
+      <h3>🖼 Extracted Frames</h3>
+      <span class="sbadge sbadge-gray">{{ preprocessed_images|length }} frames</span>
+    </div>
+    <div class="img-scroller">
+      {% for img in preprocessed_images %}
+      <img src="{% static img %}" alt="frame" />
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Cropped Faces -->
+  {% if faces_cropped_images %}
+  <div class="section-card">
+    <div class="section-card-header">
+      <h3>👤 Detected Faces</h3>
+      <span class="sbadge sbadge-gray">{{ faces_cropped_images|length }} found</span>
+    </div>
+    <div class="img-scroller">
+      {% for img in faces_cropped_images %}
+      <img src="{% static img %}" alt="face" />
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- CAM Heatmaps -->
+  {% if heatmap_images %}
+  <div class="section-card">
+    <div class="section-card-header">
+      <h3>🔥 CAM Heatmaps</h3>
+      <span class="sbadge sbadge-gray">Baseline Comparison</span>
+    </div>
+    <p style="font-size:.78rem;color:var(--muted);margin-bottom:16px;line-height:1.6;">Basic Class Activation Maps using softmax weights — compare with Grad-CAM above to observe the difference in spatial localisation quality.</p>
+    <div class="img-scroller">
+      {% for img in heatmap_images %}
+      <img src="{% static img %}" alt="heatmap" />
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Summary -->
+  <div class="section-card">
+    <div class="section-card-header">
+      <h3>📊 Analysis Summary</h3>
+    </div>
+    <div class="summary-grid">
+      <div class="summary-cell">
+        <span class="val">{{ preprocessed_images|length }}</span>
+        <span class="lbl">Frames</span>
+      </div>
+      <div class="summary-cell">
+        <span class="val">{{ faces_cropped_images|length }}</span>
+        <span class="lbl">Faces</span>
+      </div>
+      <div class="summary-cell">
+        <span class="val">{% if processing_time %}{{ processing_time }}s{% else %}—{% endif %}</span>
+        <span class="lbl">Time</span>
+      </div>
+    </div>
+    <div class="model-meta">
+      <span>Backbone: <strong>{{ backbone }}</strong></span>
+      <span>Sequence: <strong>{{ sequence_model }}</strong></span>
+      <span>Frames: <strong>{{ sequence_length }}</strong></span>
+      <span>Confidence: <strong>{{ confidence }}%</strong></span>
+    </div>
+  </div>
+
+  <div style="text-align:center;padding-top:8px;">
+    <a href="{% url 'ml_app:home' %}" class="btn-back">← Analyze Another Video</a>
+  </div>
+
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block js_cripts %}
+<script src="{% static 'js/face-api.min.js' %}"></script>
+<script>
+$(document).ready(function(){
+  // Animate confidence bar
+  setTimeout(function(){
+    var c = parseFloat('{{ confidence }}');
+    $('#conf-fill').css('width', c + '%');
+  }, 400);
+
+  // Face detection overlay
+  var video = document.getElementById('predict-media');
+  if(video){
+    Promise.all([
+      faceapi.nets.ssdMobilenetv1.loadFromUri('/static/json'),
+      faceapi.nets.tinyFaceDetector.loadFromUri('/static/json')
+    ]);
+    var dt;
+    video.addEventListener('playing', function(){
+      var canvas = document.getElementById('overlay-canvas');
+      canvas.width  = video.clientWidth;
+      canvas.height = video.clientHeight;
+      var ds = { width: video.clientWidth, height: video.clientHeight };
+      faceapi.matchDimensions(canvas, ds);
+      dt = setInterval(async function(){
+        var dets = await faceapi.detectAllFaces(video);
+        var rd   = faceapi.resizeResults(dets, ds);
+        canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+        rd.forEach(function(r,i){
+          var out  = '{{ output }}';
+          var conf = '{{ confidence }}';
+          var opts = {
+            label: out + '  ' + conf + '%',
+            boxColor: out === 'REAL' ? '#22c55e' : '#ff3b3b'
+          };
+          var box  = { x:rd[i].box.x, y:rd[i].box.y, height:rd[i].box.height, width:rd[i].box.width };
+          new faceapi.draw.DrawBox(box, opts).draw(canvas);
+        });
+      }, 100);
+    });
+    video.addEventListener('paused', function(){ clearInterval(dt); });
+  }
+});
+</script>
+{% endblock %}

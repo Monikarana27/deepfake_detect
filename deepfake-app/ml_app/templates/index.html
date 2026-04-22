@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+
+<div class="bg">
+  <div class="main-container">
+
+    <div class="hero-title">
+      <h1>Deep<span>fake</span><br>Detection</h1>
+      <p>Grad-CAM &nbsp;·&nbsp; Temporal Analysis &nbsp;·&nbsp; ResNeXt + LSTM</p>
+    </div>
+
+    <div class="upload-card">
+      <form method="POST" enctype="multipart/form-data" id="video-upload">
+        {% csrf_token %}
+
+        <div class="drop-area" id="drop-area">
+          <span class="icon">🎬</span>
+          <p><strong>Click to upload</strong> or drag & drop</p>
+          <p class="sub">MP4 · AVI · MKV · MOV · WEBM</p>
+          {{ form.upload_video_file }}
+        </div>
+
+        <div class="file-selected-name" id="file-name-display"></div>
+
+        <video width="100%" controls id="videos">
+          <source src="" id="video_source">
+        </video>
+
+        {% if form.upload_video_file.errors %}
+          {% for e in form.upload_video_file.errors %}
+          <div class="alert alert-danger">{{ e }}</div>
+          {% endfor %}
+        {% endif %}
+
+        <div class="sequence-section">
+          <div class="sequence-label">
+            <span class="sequence-label-text">Frames to Analyze</span>
+            <span class="sequence-badge" id="slider-value">20</span>
+          </div>
+          <div id="slider"></div>
+          <div class="sequence-ticks">
+            <span>10</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span>
+          </div>
+          <input type="number" hidden id="{{ form.sequence_length.id_for_label }}" name="{{ form.sequence_length.name }}">
+          {% if form.sequence_length.errors %}
+            {% for e in form.sequence_length.errors %}
+            <div class="alert alert-danger">{{ e }}</div>
+            {% endfor %}
+          {% endif %}
+        </div>
+
+        <button id="videoUpload" type="submit" class="btn-upload">
+          <span class="spinner" id="btn-spinner"></span>
+          <span id="btn-text">Analyze Video</span>
+        </button>
+
+      </form>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-pill">
+        <span class="val">93%</span>
+        <span class="lbl">Max Acc.</span>
+      </div>
+      <div class="stat-pill">
+        <span class="val">6K+</span>
+        <span class="lbl">Trained On</span>
+      </div>
+      <div class="stat-pill">
+        <span class="val">RNX</span>
+        <span class="lbl">Backbone</span>
+      </div>
+      <div class="stat-pill">
+        <span class="val">LSTM</span>
+        <span class="lbl">Temporal</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}
+
+{% block js_cripts %}
+<script src="{% static 'js/script.js' %}"></script>
+<script>
+$(function () {
+  var seq = [10,20,40,60,80,100];
+  $("div#slider").slider({
+    value: 1, min: 0, max: seq.length-1,
+    slide: function(e,ui){
+      var v = seq[ui.value];
+      $('#{{ form.sequence_length.id_for_label }}').val(v);
+      $('#slider-value').text(v);
+    }
+  });
+  var dv = seq[$("#slider").slider("value")];
+  $("#{{ form.sequence_length.id_for_label }}").val(dv);
+  $('#slider-value').text(dv);
+
+  var da = document.getElementById('drop-area');
+  da.addEventListener('dragover', function(e){ e.preventDefault(); da.classList.add('dragover'); });
+  da.addEventListener('dragleave', function(){ da.classList.remove('dragover'); });
+  da.addEventListener('drop', function(){ da.classList.remove('dragover'); });
+
+  $('#{{ form.upload_video_file.id_for_label }}').on('change', function(){
+    var f = this.files[0];
+    if(f){
+      $('#file-name-display').text('📎 ' + f.name).show();
+      var url = URL.createObjectURL(f);
+      $('#video_source').attr('src', url);
+      var v = document.getElementById('videos');
+      v.style.display = 'block';
+      v.load();
+    }
+  });
+
+  $('#video-upload').on('submit', function(){
+    if($('#{{ form.upload_video_file.id_for_label }}')[0].files.length > 0){
+      $('#btn-text').text('Analyzing...');
+      $('#btn-spinner').show();
+      $('#videoUpload').prop('disabled', true);
+    }
+  });
+});
+</script>
+{% endblock %}
